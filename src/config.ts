@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import { homedir } from 'node:os'
 import { isAbsolute, resolve } from 'node:path'
 
@@ -39,6 +40,8 @@ export interface Config {
   // The docker network the proxy shares with the stacks it reaches.
   network?: string
   ports?: { http?: number, https?: number }
+  // The host addresses the ports are published on; every interface when left out.
+  bind?: string[]
   image?: string
   // False leaves the watch service out, and with it the routes declared as container labels.
   labels?: boolean
@@ -52,6 +55,7 @@ export interface Resolved {
   dir: string
   network: string
   ports: { http: number, https: number }
+  bind?: string[]
   image: string
   labels: boolean
   watchImage: string
@@ -130,6 +134,14 @@ export function resolveConfig(config: Config, configDir: string): Resolved {
   if (!GROUP_NAME.test(name))
     throw new Error(`name ${name} is not a valid compose project name`)
 
+  if (config.bind?.length === 0)
+    throw new Error('bind needs at least one address')
+
+  for (const address of config.bind ?? []) {
+    if (isIP(address) === 0)
+      throw new Error(`bind ${address} is not an IP address`)
+  }
+
   const dir = expandHome(config.dir)
   const routes = config.routes ?? []
 
@@ -140,6 +152,7 @@ export function resolveConfig(config: Config, configDir: string): Resolved {
     dir: isAbsolute(dir) ? dir : resolve(configDir, dir),
     network: config.network ?? 'devproxy',
     ports: { http: config.ports?.http ?? 80, https: config.ports?.https ?? 443 },
+    ...config.bind === undefined ? {} : { bind: config.bind },
     image: config.image ?? 'nginx:alpine',
     labels: config.labels ?? true,
     watchImage: config.watchImage ?? 'oven/bun:1.4.4-alpine',

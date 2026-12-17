@@ -18,6 +18,7 @@ export default {
   dir: '~/.local/share/devproxy', // generated nginx config, certificates, logs
   network: 'devproxy',       // the docker network shared with your stacks
   ports: { http: 80, https: 443 },
+  bind: ['127.0.0.1', '172.17.0.1'], // the addresses the ports are published on; every interface when left out
   labels: true,              // the watch service, for routes declared as container labels
   watchImage: 'oven/bun:1.4.4-alpine', // the image it runs devproxy in
   routes: [
@@ -36,6 +37,7 @@ export default {
 ```
 
 - `to` is a container on the shared network (`http://app:3000`), or `host:<port>` for a port on this machine. A container is resolved per request, so the proxy starts while that stack is down.
+- `bind` keeps the proxy, and every dev server behind it, off your local network. Add the docker bridge's address (`172.17.0.1` by default on Linux) when a container reaches a `*.localhost` host through `host-gateway`.
 - `passthrough` hands the TLS stream untouched to an upstream holding its own certificate, chosen by SNI.
 - `buffering: false` is for server-sent events. `keepaliveRequests`, `locations` and raw `lines` cover the rest.
 - `import { defineConfig } from '@kaynooo/devproxy'` types the file where the package resolves.

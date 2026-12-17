@@ -243,6 +243,12 @@ function watchService(config: Resolved, watcher: Watcher): string {
 `
 }
 
+function published({ bind, ports }: Resolved): string[] {
+  const hosts = bind?.map(address => address.includes(':') ? `[${address}]:` : `${address}:`) ?? ['']
+
+  return hosts.flatMap(host => [`      - "${host}${ports.http}:80"`, `      - "${host}${ports.https}:443"`])
+}
+
 // The proxy's folder is mounted at its own path, so the absolute paths in the generated config mean the same thing inside the container.
 export function renderCompose(config: Resolved, watcher: Watcher | undefined): string {
   return `${HEADER}
@@ -257,8 +263,7 @@ services:
     environment:
       DEVPROXY_CONF: ${join(config.dir, paths.nginx)}
     ports:
-      - "${config.ports.http}:80"
-      - "${config.ports.https}:443"
+${published(config).join('\n')}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

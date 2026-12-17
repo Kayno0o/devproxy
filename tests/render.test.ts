@@ -20,6 +20,14 @@ describe('resolveConfig', () => {
     expect(() => resolveConfig({ dir: '/x', routes: [route] }, '/')).toThrow(message)
   })
 
+  test.each(['localhost', '127.0.0', '127.0.0.1:80', '[::1]'])('refuses %s as a bind address', (bind) => {
+    expect(() => resolveConfig({ dir: '/x', bind: ['127.0.0.1', bind] }, '/')).toThrow(`bind ${bind} is not an IP address`)
+  })
+
+  test('refuses an empty bind, which would publish nothing', () => {
+    expect(() => resolveConfig({ dir: '/x', bind: [] }, '/')).toThrow('bind needs at least one address')
+  })
+
   test('refuses a host routed twice', () => {
     expect(() => resolveConfig({ dir: '/x', routes: [ROUTES[0]!, ROUTES[0]!] }, '/')).toThrow('app.localhost is routed twice')
   })
@@ -76,6 +84,12 @@ describe('render', () => {
     expect(renderCompose({ ...config, ports: { http: 8080, https: 8443 } }, undefined)).toContain('- "8080:80"\n      - "8443:443"')
     expect(renderCompose(config, undefined)).toContain('- /srv/proxy:/srv/proxy\n    networks:\n      - devproxy-test')
     expect(renderCompose(config, undefined)).not.toContain('watch:')
+  })
+
+  test('bind publishes both ports on each of its addresses and nowhere else', () => {
+    const compose = renderCompose({ ...config, bind: ['127.0.0.1', '::1'], ports: { http: 8080, https: 8443 } }, undefined)
+
+    expect(compose).toContain('    ports:\n      - "127.0.0.1:8080:80"\n      - "127.0.0.1:8443:443"\n      - "[::1]:8080:80"\n      - "[::1]:8443:443"\n    extra_hosts:')
   })
 
   test('the watch service runs the same devproxy on the state dir, as the host user, off any network', () => {
